@@ -53,6 +53,16 @@ Replace `X.Y.Z` with the intended version. This builds every native target, runs
 
 Publication uses explicit steps. `--step publish` uploads a bundle, `--step adopt` records a published release in the lock files, and `--step package` creates the package release for a tagged checkout. `--step check` confirms that the committed manifest matches the adopted release.
 
+## Releases of this copy
+
+Kuragari needs only the iPhone, the simulator and, for the checks, the Mac, all on arm64. `just release` insists on every platform, so releases here are made by hand from a `dev` build:
+
+1. `just build -- --slices ios,isimulator,macos --arch arm64`, then `just select` and Kuragari's own tests with that build. `just` can be left out: `python3 Build/mpvbuild` takes the same commands, with `doctor --bootstrap` for `just setup`.
+2. In `Package.swift`, write the address of the new release and the SHA-256 of `Libmpv.xcframework.zip` from that build. Versions are MPVUI's, with a number of ours: `0.14.0-kuragari.1`.
+3. Once that is on `main`, tag it with the version and attach that very `Libmpv.xcframework.zip` to its GitHub release.
+
+There is no `Build/Artifacts.lock.json`, so `just select -- --remote` and `just release` stop here instead of bringing back MPVUI's build. Use `git checkout Package.swift` after `just select`.
+
 ## Android libraries
 
 Install these dependencies before building:
