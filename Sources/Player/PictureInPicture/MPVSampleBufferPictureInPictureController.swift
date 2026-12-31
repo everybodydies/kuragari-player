@@ -36,8 +36,19 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
 
     var allowsAutomaticStartFromInline = false {
         didSet {
+            refreshContentSource()
             refreshNativeCompositionPolicy()
         }
+    }
+
+    /// Whether AVKit has a source it may start PiP from.
+    var hasContentSource: Bool { platformController?.contentSource != nil }
+
+    private var canPresentVideo: Bool { displayLayer.isReadyForDisplay && playbackTimeRange().isValid }
+
+    /// Not cancelled, stopped or taken over by AVKit since `start()`.
+    private var isPreparingToStart: Bool {
+        !Task.isCancelled && !isInvalidated && snapshot.isStarting && !stopRequested
     }
 
     private weak var player: MPVPlayer?
@@ -47,6 +58,8 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
     private let onRenderingModeChange: @MainActor (Bool) -> Void
     @MPVMainActorResource
     private var platformController: AVPictureInPictureController?
+    @MPVMainActorResource
+    private var contentSource: AVPictureInPictureController.ContentSource?
     @MPVMainActorResource
     private var observations: [NSKeyValueObservation] = []
     private var isInvalidated = false
@@ -98,7 +111,9 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
         )
 
         let controller = AVPictureInPictureController(contentSource: source)
+        contentSource = source
         platformController = controller
+        refreshContentSource()
         controller.delegate = self
 
         observations = [
@@ -125,7 +140,8 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
         compositionTask?.cancel()
         requestTasks.values.forEach { $0.cancel() }
         requestTimeouts.values.forEach { $0.cancel() }
-        performMainActorCleanup { [_pendingSkips, _pendingRestorations, _platformController, _observations] in
+        performMainActorCleanup {
+            [_pendingSkips, _pendingRestorations, _platformController, _contentSource, _observations] in
             _pendingSkips.wrappedValue.values.forEach { $0() }
             _pendingRestorations.wrappedValue.values.forEach { $0(false) }
             _platformController.wrappedValue?.delegate = nil
@@ -134,6 +150,7 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
             _pendingSkips.release()
             _pendingRestorations.release()
             _platformController.release()
+            _contentSource.release()
             _observations.release()
         }
     }
@@ -197,7 +214,7 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
 
         refreshPlatformState()
 
-        guard snapshot.isPossible else {
+        guard canPresentVideo else {
             fail(.pictureInPictureNotReady)
             return
         }
@@ -206,18 +223,18 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
         // for playback metadata to change.
         compositionFailed = false
         prepareToStartPictureInPicture()
-        let preparation = compositionTask
-        let ready = compositionReady
         startPreparationTask = Task { @MainActor [weak self, weak controller] in
-            let accepted = await preparation?.value ?? ready
-            guard !Task.isCancelled,
-                  let self,
-                  !self.isInvalidated,
-                  self.snapshot.isStarting,
-                  !self.stopRequested
-            else {
+            // AVKit needs a moment for a content source it was only just given.
+            let isPossible = await self?.waitUntilPlatformIsPossible() ?? false
+            guard let self, self.isPreparingToStart else { return }
+            guard isPossible else {
+                self.didFailToStartPictureInPicture(error: MPVPlayerError.pictureInPictureNotReady)
                 return
             }
+
+            // The video or its subtitles may have changed during the wait.
+            let accepted = await self.compositionTask?.value ?? self.compositionReady
+            guard self.isPreparingToStart else { return }
             guard accepted else {
                 self.didFailToStartPictureInPicture(
                     error: MPVPlayerError.pictureInPictureFailed(
@@ -291,6 +308,7 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
         platformController?.stopPictureInPicture()
         platformController?.contentSource = nil
         platformController = nil
+        contentSource = nil
         setRenderingMode(false)
         let player = player
         Task { @MainActor [weak player] in _ = await player?.setNativePictureInPictureComposition(false) }
@@ -337,6 +355,11 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
         stopRequested = false
         setRenderingMode(false)
 
+        if let error = error as? MPVPlayerError, error == .pictureInPictureNotReady {
+            fail(error)
+            return
+        }
+
         let description = (error as? MPVPlayerError)?.message ?? MPVDiagnosticPrivacy.redact(error.localizedDescription)
         fail(.pictureInPictureFailed(operation: .start, message: description))
     }
@@ -379,9 +402,9 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
     private func refreshPlatformState() {
         guard !isInvalidated, let controller = platformController else { return }
 
-        snapshot.isPossible = controller.isPictureInPicturePossible
-            && displayLayer.isReadyForDisplay
-            && playbackTimeRange().isValid
+        // Without a content source AVKit always says no. A start provides one.
+        snapshot.isPossible = (controller.contentSource == nil || controller.isPictureInPicturePossible)
+            && canPresentVideo
 
         snapshot.isSuspended = controller.isPictureInPictureSuspended
         publish()
@@ -391,8 +414,37 @@ final class MPVSampleBufferPictureInPictureController: NSObject {
         guard isRenderingInPictureInPicture != enabled else { return }
 
         isRenderingInPictureInPicture = enabled
+        refreshContentSource()
         onRenderingModeChange(enabled)
         refreshNativeCompositionPolicy()
+    }
+
+    /// AVKit starts PiP by itself from a source that fills the screen, even if
+    /// `canStartPictureInPictureAutomaticallyFromInline` is `false`. Only a
+    /// controller without a content source stays out of it.
+    private func refreshContentSource() {
+        guard !isInvalidated, let controller = platformController else { return }
+
+        let needsSource = allowsAutomaticStartFromInline || isRenderingInPictureInPicture || snapshot.isActive
+        guard needsSource != (controller.contentSource != nil) else { return }
+
+        controller.contentSource = needsSource ? contentSource : nil
+        if needsSource {
+            controller.invalidatePlaybackState()
+        }
+        refreshPlatformState()
+    }
+
+    private func waitUntilPlatformIsPossible() async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(3)
+
+        while platformController?.isPictureInPicturePossible != true {
+            guard clock.now < deadline else { return false }
+            do { try await Task.sleep(for: .milliseconds(20)) } catch { return false }
+        }
+
+        return true
     }
 
     private func refreshNativeCompositionPolicy() {
@@ -516,6 +568,9 @@ extension MPVSampleBufferPictureInPictureController: @MainActor AVPictureInPictu
             return
         }
 
+        // AVKit was faster than a requested start that still waited.
+        startPreparationTask?.cancel()
+        startPreparationTask = nil
         prepareToStartPictureInPicture()
     }
 

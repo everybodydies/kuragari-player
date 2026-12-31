@@ -51,6 +51,41 @@ struct MPVSampleBufferPiPDelegateTests {
         #expect(helper.snapshot == retired)
     }
 
+    /// AVKit starts PiP from any source that fills the screen, whatever
+    /// `canStartPictureInPictureAutomaticallyFromInline` says.
+    @Test(.enabled(if: AVPictureInPictureController.isPictureInPictureSupported()))
+    func `AVKit has a content source only while PiP may start or is open`() async throws {
+        let fixture = PlaybackFixture()
+        defer { fixture.close() }
+        try await fixture.loadPaused()
+
+        let layer = fixture.player.sampleBufferDisplayLayer
+        let helper = makeHelper(player: fixture.player, layer: layer)
+        defer { helper.invalidate() }
+
+        #expect(!helper.hasContentSource)
+        try await eventually("a start stays on offer without a source") { helper.snapshot.isPossible }
+
+        helper.allowsAutomaticStartFromInline = true
+        #expect(helper.hasContentSource)
+        helper.allowsAutomaticStartFromInline = false
+        #expect(!helper.hasContentSource)
+
+        let platform = platformController(helper, layer: layer)
+        helper.pictureInPictureControllerWillStartPictureInPicture(platform)
+        #expect(helper.hasContentSource)
+        helper.pictureInPictureControllerDidStartPictureInPicture(platform)
+
+        helper.allowsAutomaticStartFromInline = true
+        helper.allowsAutomaticStartFromInline = false
+        #expect(helper.hasContentSource)
+
+        helper.pictureInPictureControllerWillStopPictureInPicture(platform)
+        #expect(helper.hasContentSource)
+        helper.pictureInPictureControllerDidStopPictureInPicture(platform)
+        #expect(!helper.hasContentSource)
+    }
+
     @Test
     func `AVKit playback delegates reflect the native timeline and apply transport requests`() async throws {
         let fixture = PlaybackFixture()

@@ -22,7 +22,8 @@ public final class MPVPictureInPictureController {
 
     /// Whether the platform and video output support picture in picture.
     public private(set) var isSupported = false
-    /// Whether picture in picture can start for the current video.
+    /// Whether picture in picture can start for the current video. While
+    /// ``allowsAutomaticStartFromInline`` is `false`, iOS is only asked by ``start()``.
     public private(set) var isPossible = false
     /// Whether picture in picture is presenting video.
     public private(set) var isActive = false
@@ -45,6 +46,7 @@ public final class MPVPictureInPictureController {
     public var userInterfaceRestorationHandler: (@MainActor () async -> Bool)?
 
     /// Whether iOS can start PiP when leaving the app, if system settings permit it.
+    /// If `false`, it doesn't, also for a video that fills the screen.
     public var allowsAutomaticStartFromInline = false {
         didSet {
             #if os(iOS) && !targetEnvironment(macCatalyst)
