@@ -102,7 +102,7 @@ struct MPVSampleBufferPiPDelegateTests {
         #expect(range.isValid)
         #expect(abs(range.duration.seconds - fixture.player.duration.seconds) < 0.01)
         #expect(helper.pictureInPictureControllerIsPlaybackPaused(platform))
-        #expect(!helper.pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(platform))
+        #expect(helper.pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(platform))
         helper.pictureInPictureController(platform, setPlaying: true)
         try await eventually("AVKit play advances the native clock") { fixture.player.state == .playing }
 
