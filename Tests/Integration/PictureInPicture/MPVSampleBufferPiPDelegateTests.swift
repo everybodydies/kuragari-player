@@ -20,7 +20,7 @@ struct MPVSampleBufferPiPDelegateTests {
         let helper = makeHelper(player: fixture.player, layer: fixture.player.sampleBufferDisplayLayer) { modes.append($0) }
         defer { helper.invalidate() }
 
-        let platform = platformController(helper, layer: fixture.player.sampleBufferDisplayLayer)
+        let platform = platformController(helper)
         helper.pictureInPictureControllerWillStartPictureInPicture(platform)
 
         #expect(helper.snapshot.isStarting)
@@ -71,7 +71,7 @@ struct MPVSampleBufferPiPDelegateTests {
         helper.allowsAutomaticStartFromInline = false
         #expect(!helper.hasContentSource)
 
-        let platform = platformController(helper, layer: layer)
+        let platform = platformController(helper)
         helper.pictureInPictureControllerWillStartPictureInPicture(platform)
         #expect(helper.hasContentSource)
         helper.pictureInPictureControllerDidStartPictureInPicture(platform)
@@ -96,7 +96,7 @@ struct MPVSampleBufferPiPDelegateTests {
         let helper = makeHelper(player: fixture.player, layer: layer)
         defer { helper.invalidate() }
 
-        let platform = platformController(helper, layer: layer)
+        let platform = platformController(helper)
         let range = helper.pictureInPictureControllerTimeRangeForPlayback(platform)
 
         #expect(range.isValid)
@@ -128,7 +128,7 @@ struct MPVSampleBufferPiPDelegateTests {
         let helper = makeHelper(player: player, layer: layer)
         defer { helper.invalidate() }
 
-        let platform = platformController(helper, layer: layer)
+        let platform = platformController(helper)
         helper.pictureInPictureControllerWillStartPictureInPicture(platform)
         helper.stop()
 
@@ -185,7 +185,7 @@ struct MPVSampleBufferPiPDelegateTests {
         let helper = try makeHelper(player: #require(player), layer: layer)
         defer { helper.invalidate() }
 
-        let platform = platformController(helper, layer: layer)
+        let platform = platformController(helper)
 
         player = nil
 
@@ -215,11 +215,11 @@ struct MPVSampleBufferPiPDelegateTests {
 
     /// This object supplies delegate arguments only. These tests establish
     /// callback behavior, not system PiP availability or actual presentation.
-    private func platformController(
-        _ helper: MPVSampleBufferPictureInPictureController,
-        layer: AVSampleBufferDisplayLayer
-    ) -> AVPictureInPictureController {
-        AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: layer, playbackDelegate: helper))
+    ///
+    /// It has a layer of its own: AVKit crashes when two controllers share one
+    /// and the second goes after the first.
+    private func platformController(_ helper: MPVSampleBufferPictureInPictureController) -> AVPictureInPictureController {
+        AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: AVSampleBufferDisplayLayer(), playbackDelegate: helper))
     }
 }
 #endif
