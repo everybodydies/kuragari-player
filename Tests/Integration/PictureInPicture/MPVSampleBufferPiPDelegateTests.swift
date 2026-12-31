@@ -20,7 +20,7 @@ struct MPVSampleBufferPiPDelegateTests {
         let helper = makeHelper(player: fixture.player, layer: fixture.player.sampleBufferDisplayLayer) { modes.append($0) }
         defer { helper.invalidate() }
 
-        let platform = platformController(helper, layer: fixture.player.sampleBufferDisplayLayer)
+        let platform = platformController(helper)
         helper.pictureInPictureControllerWillStartPictureInPicture(platform)
 
         #expect(helper.snapshot.isStarting)
@@ -51,6 +51,41 @@ struct MPVSampleBufferPiPDelegateTests {
         #expect(helper.snapshot == retired)
     }
 
+    /// AVKit starts PiP from any source that fills the screen, whatever
+    /// `canStartPictureInPictureAutomaticallyFromInline` says.
+    @Test(.enabled(if: AVPictureInPictureController.isPictureInPictureSupported()))
+    func `AVKit has a content source only while PiP may start or is open`() async throws {
+        let fixture = PlaybackFixture()
+        defer { fixture.close() }
+        try await fixture.loadPaused()
+
+        let layer = fixture.player.sampleBufferDisplayLayer
+        let helper = makeHelper(player: fixture.player, layer: layer)
+        defer { helper.invalidate() }
+
+        #expect(!helper.hasContentSource)
+        try await eventually("a start stays on offer without a source") { helper.snapshot.isPossible }
+
+        helper.allowsAutomaticStartFromInline = true
+        #expect(helper.hasContentSource)
+        helper.allowsAutomaticStartFromInline = false
+        #expect(!helper.hasContentSource)
+
+        let platform = platformController(helper)
+        helper.pictureInPictureControllerWillStartPictureInPicture(platform)
+        #expect(helper.hasContentSource)
+        helper.pictureInPictureControllerDidStartPictureInPicture(platform)
+
+        helper.allowsAutomaticStartFromInline = true
+        helper.allowsAutomaticStartFromInline = false
+        #expect(helper.hasContentSource)
+
+        helper.pictureInPictureControllerWillStopPictureInPicture(platform)
+        #expect(helper.hasContentSource)
+        helper.pictureInPictureControllerDidStopPictureInPicture(platform)
+        #expect(!helper.hasContentSource)
+    }
+
     @Test
     func `AVKit playback delegates reflect the native timeline and apply transport requests`() async throws {
         let fixture = PlaybackFixture()
@@ -61,7 +96,7 @@ struct MPVSampleBufferPiPDelegateTests {
         let helper = makeHelper(player: fixture.player, layer: layer)
         defer { helper.invalidate() }
 
-        let platform = platformController(helper, layer: layer)
+        let platform = platformController(helper)
         let range = helper.pictureInPictureControllerTimeRangeForPlayback(platform)
 
         #expect(range.isValid)
@@ -93,7 +128,7 @@ struct MPVSampleBufferPiPDelegateTests {
         let helper = makeHelper(player: player, layer: layer)
         defer { helper.invalidate() }
 
-        let platform = platformController(helper, layer: layer)
+        let platform = platformController(helper)
         helper.pictureInPictureControllerWillStartPictureInPicture(platform)
         helper.stop()
 
@@ -150,7 +185,7 @@ struct MPVSampleBufferPiPDelegateTests {
         let helper = try makeHelper(player: #require(player), layer: layer)
         defer { helper.invalidate() }
 
-        let platform = platformController(helper, layer: layer)
+        let platform = platformController(helper)
 
         player = nil
 
@@ -180,11 +215,11 @@ struct MPVSampleBufferPiPDelegateTests {
 
     /// This object supplies delegate arguments only. These tests establish
     /// callback behavior, not system PiP availability or actual presentation.
-    private func platformController(
-        _ helper: MPVSampleBufferPictureInPictureController,
-        layer: AVSampleBufferDisplayLayer
-    ) -> AVPictureInPictureController {
-        AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: layer, playbackDelegate: helper))
+    ///
+    /// It has a layer of its own: AVKit crashes when two controllers share one
+    /// and the second goes after the first.
+    private func platformController(_ helper: MPVSampleBufferPictureInPictureController) -> AVPictureInPictureController {
+        AVPictureInPictureController(contentSource: .init(sampleBufferDisplayLayer: AVSampleBufferDisplayLayer(), playbackDelegate: helper))
     }
 }
 #endif
