@@ -67,7 +67,7 @@ enum Bootstrap {
                 try Archive.extract(archive, to: directory, runner: runner)
 
                 if asset.id == "ninja" {
-                    let binary = directory.appendingPathComponent("ninja/data/bin/ninja")
+                    let binary = directory.appendingPathComponent("ninja-1.13.2.data/scripts/ninja")
                     try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
                     try remove(destination)
                     try fm.createSymbolicLink(at: destination, withDestinationURL: binary)
