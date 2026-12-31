@@ -93,7 +93,7 @@ Run `just test --platform android --suite consumer` to build independent debug a
 
 ## Dependency updates
 
-`just update -- --all` moves every native dependency to its latest stable release and checks that both platforms' patches still apply. `-- --component mpv --ref REF` pins one source to a specific tag or branch. A weekly workflow opens a pull request with the same update.
+`just update -- --all` moves every native dependency to its latest stable release and checks that both platforms' patches still apply. `-- --component mpv --ref REF` pins one source to a specific tag or branch. FFmpeg follows its `release/9.0` branch at a fixed commit until a release after 9.0.3 is out.
 
 ## Formatting
 
