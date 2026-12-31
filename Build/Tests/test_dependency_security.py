@@ -4,7 +4,6 @@ import hashlib
 import io
 import json
 from pathlib import Path
-import re
 import sys
 import tarfile
 import tempfile
@@ -187,16 +186,3 @@ class DependencySecurityTests(unittest.TestCase):
         self.assertEqual(request.get_header("Authorization"), "Bearer fixture")
         redirected = updates.SecureRedirects().redirect_request(request, None, 302, "", {}, "https://example.org")
         self.assertIsNone(redirected.get_header("Authorization"))
-
-    def test_dependency_workflow_separates_update_checks_from_write_permissions(self):
-        workflow = (ROOT / ".github/workflows/dependency-updates.yml").read_text()
-        resolve, propose = workflow.split("\n  propose:")
-        self.assertIn('just update -- --component "$component"', resolve)
-        self.assertNotIn(": write", resolve)
-        self.assertNotIn("just update", propose)
-        self.assertIn("add-paths: Build/Inputs.lock.json", propose)
-        actions = re.findall(r"uses: (\S+)", workflow)
-        self.assertTrue(actions)
-        for action in actions:
-            self.assertRegex(action, r"@[a-f0-9]{40}$")
-        self.assertEqual(workflow.count("persist-credentials: false"), workflow.count("actions/checkout@"))

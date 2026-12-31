@@ -224,7 +224,7 @@ def update_source(root, source, upstream, ref=None):
             return []
     else:
         tag, commit = upstream.source_release(source)
-        current = version(source["ref"])
+        current = version(source["ref"]) or version(source["version"].split("-")[0])
         if current is None:
             raise ValueError(f"Expected a stable release ref for {source['id']}: {source['ref']}")
         if version(tag) <= current:
@@ -233,7 +233,9 @@ def update_source(root, source, upstream, ref=None):
             return []
     previous = source["version"]
     old_commit = source["commit"]
-    candidate = dict(source, ref=tag, commit=commit, version=source_version(tag))
+    # A release branch has no version of its own, so name the release it follows and the commit.
+    pinned = source_version(tag) if version(tag) else f"{previous.split('-')[0]}-{commit[:10]}"
+    candidate = dict(source, ref=tag, commit=commit, version=pinned)
     verify_patches(root, candidate, patch_sets(candidate))
     source.update(candidate)
     return [Update(source["id"], previous, source["version"], f"{source['url']}/compare/{old_commit}...{commit}")]

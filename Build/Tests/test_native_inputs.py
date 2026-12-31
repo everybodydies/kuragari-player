@@ -153,8 +153,8 @@ class NativeInputTests(unittest.TestCase):
             outputs, changes = update_dependencies.prepare_update(ROOT, "mpv", upstream, ref="master")
         source = next(s for s in json.loads(outputs[LOCK_PATH])["sources"] if s["id"] == "mpv")
         self.assertEqual(upstream.request[1], "master")
-        self.assertEqual((source["ref"], source["commit"], source["version"]), ("master", "b" * 40, "master"))
-        self.assertEqual(changes[0].version, "master")
+        self.assertEqual((source["ref"], source["commit"], source["version"]), ("master", "b" * 40, "0.41.0-bbbbbbbbbb"))
+        self.assertEqual(changes[0].version, "0.41.0-bbbbbbbbbb")
         with self.assertRaisesRegex(ValueError, "single source"):
             update_dependencies.prepare_update(ROOT, "sdk-mpvkit-openssl-build", upstream, ref="1.0")
 

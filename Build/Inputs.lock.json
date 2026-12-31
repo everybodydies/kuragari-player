@@ -1013,11 +1013,11 @@
       },
       "tools": {
         "gitMinimum": "2.39.0",
-        "glslc": "shaderc v2026.4 unknown hash, 2026-09-11\nspirv-tools v2026.4 v2022.4-1347-gef96ed76\nglslang 11.1.0-1566-ge1b562a8\n\nTarget: SPIR-V 1.0",
+        "glslc": "shaderc v2026.5-rc1 unknown hash, 2026-12-03\nspirv-tools v2026.5 v2022.4-1469-gbae21b0e\nglslang 11.1.0-1690-gd1af4663\n\nTarget: SPIR-V 1.0",
         "make": "GNU Make 3.81",
         "meson": "1.12.0",
         "nasm": "NASM version 3.02",
-        "ninja": "1.13.2",
+        "ninja": "1.13.2.git.kitware.jobserver-pipe-1",
         "pkg-config": "3.0.6",
         "zip": "This is Zip 3.0 (July 5th 2008), by Info-ZIP, with modifications by Apple Inc."
       },
@@ -1458,7 +1458,7 @@
       "version": "0.41.0"
     },
     {
-      "commit": "946fcce07b6dcd0331c8cc609192aeff5e1924f8",
+      "commit": "588114abc96d470ecf08358262437c0b147a08f2",
       "id": "ffmpeg",
       "patches": [
         {
@@ -1499,7 +1499,7 @@
           "platforms": [
             "apple"
           ],
-          "sha256": "15088a10676c4d3c4862e58e54be7902714f9040ed633b5ad8801851fdd5c026"
+          "sha256": "517546108f919745e13b2e43a5b2947cf992fd2dba84c9675d8838763c964eb7"
         },
         {
           "id": "0006-videotoolbox-inband-dolby-vision",
@@ -1612,7 +1612,7 @@
             "apple",
             "android"
           ],
-          "sha256": "d9a794e14f933109027cc7276935219878e9830f3e1b36451adc49111751e9be"
+          "sha256": "5c166c25b2ad718fb0a96b2c6fd63c325e8761f3ca8dc0836c3a58ac4ec7d474"
         },
         {
           "id": "0019-scope-http-requests",
@@ -1621,7 +1621,7 @@
             "apple",
             "android"
           ],
-          "sha256": "de190828160c98f6ca7a7d8a9a989f79e26beed19ffaa447f8d3cc0aad294df8"
+          "sha256": "e8820dc711fa48d279f9a2d2c16ae52c0ce310ad120ae1917cf8e7a61dc7ded9"
         },
         {
           "id": "0001-mediacodec-dolby-vision",
@@ -1696,9 +1696,9 @@
           "sha256": "e4c436a4ab36487ca4808f3b1844b3bc6a8cfb9567d2d828f83f27a485632080"
         }
       ],
-      "ref": "n9.0.2",
+      "ref": "release/9.0",
       "url": "https://github.com/FFmpeg/FFmpeg",
-      "version": "9.0.2"
+      "version": "9.0.3-588114abc9"
     }
   ]
 }
