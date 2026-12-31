@@ -1,3 +1,7 @@
+# Kuragari player
+
+The video player of [Kuragari](https://github.com/everybodydies/kuragari)'s iPhone app. It is [MPVUI](https://github.com/LePips/MPVUI) 0.14.0 by Ethan Pippin with newer libraries, for the time until MPVUI has them itself. Everything below is about MPVUI. Its licences apply here unchanged: see [LICENSE](LICENSE) and [Build/RECIPE_LICENSE](Build/RECIPE_LICENSE).
+
 # MPVUI
 
 A Swift video player for SwiftUI and [Android](Android/README.md) Compose, backed by mpv.
