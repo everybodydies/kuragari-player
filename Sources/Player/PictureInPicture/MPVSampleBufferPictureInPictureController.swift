@@ -717,8 +717,10 @@ extension MPVSampleBufferPictureInPictureController: @MainActor AVPictureInPictu
         }
     }
 
+    /// Locking the device then pauses through `setPlaying`. Nothing else tells of it:
+    /// `isPictureInPictureSuspended` stays `false`.
     func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_: AVPictureInPictureController) -> Bool {
-        false
+        true
     }
 }
 #endif
