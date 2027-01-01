@@ -8,7 +8,8 @@ projects too. It needs gitleaks, and unsquashfs (squashfs-tools, on a Mac "squas
 for an AppImage.
 
 It looks for
-- the names of whoever runs it and of their computer, and their home folder
+- the names of whoever runs it and of their computer, and their home folder. The user
+  name alone isn't looked for in the source code of other projects (see below).
 - everything in ~/.config/kuragari/private-words.txt, one a line, such as a real name
   or an email address. That file stays on the computer.
 - links to Claude chats
@@ -73,6 +74,7 @@ CLOSED = {
     b"!<arch>\ndebian-binary": "deb",
 }
 DEEPEST = 8
+USER, COMPUTER = "your user name", "the computer's name"
 
 
 def output(*command):
@@ -84,21 +86,23 @@ def output(*command):
 
 def private_words():
     """What to look for, with a name for it that gives nothing away."""
-    words = [("your user name", getpass.getuser()), ("the computer's name", socket.gethostname().split(".")[0])]
-    if sys.platform == "darwin":
-        words += [
-            ("your full name", output("id", "-F")),
-            ("the computer's name", output("scutil", "--get", "ComputerName")),
-            ("the computer's name", output("scutil", "--get", "LocalHostName")),
-        ]
-    for email in output("git", "config", "--global", "--get-all", "user.email").splitlines():
-        if not email.endswith("@users.noreply.github.com"):
-            words.append(("the email address in your git settings", email))
     if not WORDS.exists():
         sys.exit(f"Write your real name and email addresses into {WORDS}, one a line, or leave it empty.")
+    # Of two that are the same the first one counts, and USER isn't looked for everywhere.
+    words = []
     for number, line in enumerate(WORDS.read_text(encoding="utf-8").splitlines(), 1):
         if line.strip() and not line.startswith("#"):
             words.append((f"line {number} of {WORDS.name}", line.strip()))
+    for email in output("git", "config", "--global", "--get-all", "user.email").splitlines():
+        if not email.endswith("@users.noreply.github.com"):
+            words.append(("the email address in your git settings", email))
+    words += [(USER, getpass.getuser()), (COMPUTER, socket.gethostname().split(".")[0])]
+    if sys.platform == "darwin":
+        words += [
+            ("your full name", output("id", "-F")),
+            (COMPUTER, output("scutil", "--get", "ComputerName")),
+            (COMPUTER, output("scutil", "--get", "LocalHostName")),
+        ]
     found, left_out = {}, []
     for name, word in words:
         if len(word) < 4 or word.lower() in COMMON:
@@ -152,11 +156,13 @@ class Check:
     def add(self, what, where):
         self.found.setdefault(what, []).append(where)
 
-    def text(self, data, where):
-        """Everything that is private, whoever wrote the file."""
+    def text(self, data, where, others=False):
+        """Everything that is private, whoever wrote the file. Only the name of the user is
+        left out in other projects: it is often a first name, which their lists of authors
+        have too."""
         lower = data.lower()
         for word, name in self.words.items():
-            if word in lower:
+            if word in lower and not (others and name == USER):
                 self.add(name, where)
         # The first ones are only there because they are much faster.
         wide = b"c\0l\0a\0u\0d\0e" in lower and CHAT.search(unwide(data))
@@ -164,13 +170,13 @@ class Check:
             self.add("a link to a Claude chat", where)
 
     def name(self, name, where, others):
-        self.text(name.encode(errors="replace"), where)
+        self.text(name.encode(errors="replace"), where, others)
         if not others and STRAY.search(name):
             self.add("a file that doesn't belong in a release", where)
 
     def file(self, data, where, others, depth=0):
         self.files += 1
-        self.text(data, where)
+        self.text(data, where, others)
         if not others:
             wide = unwide(data)
             for home in {h for h in HOME.findall(data) + HOME.findall(wide) if h.rstrip(b".") not in NOBODY}:
@@ -243,6 +249,7 @@ class Check:
                 path, theirs = self.inside(where, member.name, others)
                 self.name(member.name, path, theirs)
                 notes = [member.linkname, member.uname, member.gname, *member.pax_headers, *member.pax_headers.values()]
+                # With these names, as an owner can only be whoever packed it.
                 self.text("\n".join(notes).encode(errors="replace"), path)
                 if not others and {member.uname, member.gname} - {"", "root", "wheel"}:
                     self.add("the owner of a file in an archive", path)
