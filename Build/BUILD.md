@@ -60,6 +60,7 @@ Kuragari needs only the iPhone, the simulator and, for the checks, the Mac, all 
 1. `just build -- --slices ios,isimulator,macos --arch arm64`, then `just select` and Kuragari's own tests with that build. `just` can be left out: `python3 Build/mpvbuild` takes the same commands, with `doctor --bootstrap` for `just setup`.
 2. In `Package.swift`, write the address of the new release and the SHA-256 of `Libmpv.xcframework.zip` from that build. Versions are MPVUI's, with a number of ours: `0.14.0-kuragari.1`.
 3. Once that is on `main`, tag it with the version and attach that very `Libmpv.xcframework.zip` to its GitHub release.
+4. Attach its source code to the same release as `Libmpv-sources.tar`, which the GPL asks for. Kuragari's `scripts/ios-mpv-sources.py` packs it for the version that Kuragari uses. Update [Licenses/Libmpv.txt](../Licenses/Libmpv.txt) when a library changes.
 
 There is no `Build/Artifacts.lock.json`, so `just select -- --remote` and `just release` stop here instead of bringing back MPVUI's build. Use `git checkout Package.swift` after `just select`.
 
