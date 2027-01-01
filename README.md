@@ -1,6 +1,8 @@
 # Kuragari player
 
-The video player of [Kuragari](https://github.com/everybodydies/kuragari)'s iPhone app. It is [MPVUI](https://github.com/LePips/MPVUI) 0.14.0 by Ethan Pippin with newer libraries, for the time until MPVUI has them itself.
+The video player of [Kuragari](https://github.com/everybodydies/kuragari)'s iPhone app. It is [MPVUI](https://github.com/LePips/MPVUI) 0.14.0 with newer libraries, for the time until MPVUI has them itself.
+
+The player itself is MPVUI by Ethan Pippin. The changes in this copy were written by AI.
 
 ## Licences
 
