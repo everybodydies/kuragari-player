@@ -9,3 +9,4 @@
 - Use `--json` for structured results. Read completed summaries first. Open logs only for unresolved failures, warnings, or missing evidence.
 - Wait for completion instead of repeatedly polling status or tailing logs.
 - Keep prose succinct, clear, and educational. Avoid semicolon clauses and repeated explanations.
+- Turn on the checks for keys and private links once in each clone: `git config core.hooksPath .githooks`. They need gitleaks.

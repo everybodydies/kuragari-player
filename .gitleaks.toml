@@ -1,0 +1,13 @@
+# For gitleaks, which .githooks and scripts/check-release.py run.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Values that only look like keys, in MPVUI's tests"
+regexes = [
+    # Part of the RTMP protocol, the same in every player and server.
+    '''f0eec24a8068bee82e00d0d1029e7e576eec5d2d29806fab93b8e636cfeb31ae''',
+    # The numbers 0 to 29.
+    '''AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwd''',
+]

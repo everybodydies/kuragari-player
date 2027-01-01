@@ -1,0 +1,7 @@
+#!/bin/sh
+# Keys and links to Claude chats in what is staged. Not in files that git takes for
+# binary: scripts/check-release.py looks into those of a release.
+set -e
+python3 scripts/private-links.py staged
+command -v gitleaks >/dev/null || { echo "This needs gitleaks: brew install gitleaks" >&2; exit 1; }
+exec gitleaks git --staged --no-banner --log-level warn --redact --verbose
