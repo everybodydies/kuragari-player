@@ -39,9 +39,7 @@ class CheckRelease(unittest.TestCase):
             with zipfile.ZipFile(file, "w") as archive:
                 for name, content in files.items():
                     archive.writestr(name, content)
-            answer = subprocess.run(
-                [sys.executable, SCRIPT, file], env={**os.environ, "HOME": home, "LOGNAME": "marie"}, capture_output=True, text=True
-            )
+            answer = subprocess.run([sys.executable, SCRIPT, file], env={**os.environ, "HOME": home}, capture_output=True, text=True)
             return answer.returncode, answer.stdout + answer.stderr
 
     def assert_finds(self, what, files):
@@ -67,19 +65,6 @@ class CheckRelease(unittest.TestCase):
         self.assertEqual(code, 0, text)
         self.assert_finds("line 1", {name: tar({**inner, "b": gzip.compress(b"Jane Example")})})
         self.assert_finds("a link to a Claude chat", {name: tar({"b": CHAT.encode()})})
-
-    def test_the_user_name_can_be_an_author_in_other_projects(self):
-        name = "bundled-sources/lib.tar.gz"
-        code, text = self.check({name: tar({"AUTHORS": b"Marie Somebody", "marie.c": b""})})
-        self.assertEqual(code, 0, text)
-        self.assert_finds("your user name", {name: tar({"AUTHORS": b""}, "marie")})
-        self.assert_finds("your user name", {"AUTHORS": b"Marie Somebody"})
-        self.assert_finds("your user name", {"bundled-sources/kuragari-1.tar.gz": tar({"a": b"Marie"})})
-
-    def test_a_user_name_in_the_list_is_looked_for_everywhere(self):
-        code, text = self.check({"bundled-sources/lib.tar.gz": tar({"AUTHORS": b"Marie"})}, "marie\n")
-        self.assertEqual(code, 1, text)
-        self.assertIn("Found line 1 of private-words.txt", text)
 
     def test_own_source_code_among_others_is_searched_for_everything(self):
         text = self.assert_finds("something like a key", {"bundled-sources/kuragari-1.tar.gz": tar({"k.txt": KEY.encode()})})
@@ -121,10 +106,15 @@ class CheckRelease(unittest.TestCase):
         self.assertEqual(code, 0, text)
         self.assertIn("Couldn't open 1 archives", text)
 
-    def test_it_insists_on_the_private_words(self):
-        code, text = self.check({"a": b""}, words=None)
-        self.assertNotEqual(code, 0)
-        self.assertIn("private-words.txt", text)
+    def test_without_private_words_it_looks_for_the_rest(self):
+        for words in (None, "", "# nothing\n"):
+            code, text = self.check({"a": b"Jane Example"}, words)
+            self.assertEqual(code, 0, text)
+            self.assertIn("Didn't look for a real name", text)
+            code, text = self.check({"a": KEY.encode() + b" " + HOME + b" " + CHAT.encode(), ".DS_Store": b""}, words)
+            self.assertEqual(code, 1)
+            for what in ("something like a key", "a home folder", "a link to a Claude chat", "a file that doesn't belong"):
+                self.assertIn(f"Found {what}", text)
 
 
 if __name__ == "__main__":

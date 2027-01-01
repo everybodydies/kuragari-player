@@ -8,14 +8,13 @@ projects too. It needs gitleaks, and unsquashfs (squashfs-tools, on a Mac "squas
 for an AppImage.
 
 It looks for
-- the names of whoever runs it and of their computer, and their home folder. The user
-  name alone isn't looked for in the source code of other projects (see below).
-- everything in ~/.config/kuragari/private-words.txt, one a line, such as a real name
-  or an email address. That file stays on the computer.
 - links to Claude chats
-- other people's home folders, keys, files such as .DS_Store and the owners that archives
-  note. Not in archives in a "bundled-sources" folder, unless they are named "kuragari…":
-  that is the source code of other projects, full of test keys.
+- keys, home folders, files such as .DS_Store and the owners that archives note. Not in
+  archives in a "bundled-sources" folder, unless they are named "kuragari…": that is the
+  source code of other projects, full of test keys and their own authors.
+- everything in ~/.config/kuragari/private-words.txt, if somebody made that file: a real
+  name or an email address, one a line. It stays on the computer, and nothing else about
+  whoever runs this is looked up.
 
 It says so when it can't open an archive. It can't see what is drawn in a picture.
 
@@ -23,7 +22,6 @@ Upload only if it ends with "Nothing found".
 """
 
 import bz2
-import getpass
 import gzip
 import io
 import json
@@ -31,7 +29,6 @@ import lzma
 import re
 import runpy
 import shutil
-import socket
 import struct
 import subprocess
 import sys
@@ -56,8 +53,6 @@ STRAY = re.compile(
     r"(^|/)(\.DS_Store|\._[^/]*|__MACOSX|xcuserdata|\.git|\.env|\.netrc|id_(rsa|ed25519)|embedded\.mobileprovision"
     r"|[^/]*\.(p12|p8|pfx|keystore|jks|mobileprovision))(/|$)"
 )
-# Too common to look for alone. Their home folders are still found.
-COMMON = {"root", "user", "admin", "runner", "ubuntu", "claude", "localhost", "macbook"}
 STREAMS = {b"\x1f\x8b": gzip, b"BZh": bz2, b"\xfd7zXZ\0": lzma}
 # Archives that it knows but can't open.
 CLOSED = {
@@ -74,47 +69,17 @@ CLOSED = {
     b"!<arch>\ndebian-binary": "deb",
 }
 DEEPEST = 8
-USER, COMPUTER = "your user name", "the computer's name"
-
-
-def output(*command):
-    try:
-        return subprocess.run(command, capture_output=True, text=True).stdout.strip()
-    except FileNotFoundError:
-        return ""
 
 
 def private_words():
     """What to look for, with a name for it that gives nothing away."""
-    if not WORDS.exists():
-        sys.exit(f"Write your real name and email addresses into {WORDS}, one a line, or leave it empty.")
-    # Of two that are the same the first one counts, and USER isn't looked for everywhere.
-    words = []
-    for number, line in enumerate(WORDS.read_text(encoding="utf-8").splitlines(), 1):
+    found = {}
+    lines = WORDS.read_text(encoding="utf-8").splitlines() if WORDS.exists() else []
+    for number, line in enumerate(lines, 1):
         if line.strip() and not line.startswith("#"):
-            words.append((f"line {number} of {WORDS.name}", line.strip()))
-    for email in output("git", "config", "--global", "--get-all", "user.email").splitlines():
-        if not email.endswith("@users.noreply.github.com"):
-            words.append(("the email address in your git settings", email))
-    words += [(USER, getpass.getuser()), (COMPUTER, socket.gethostname().split(".")[0])]
-    if sys.platform == "darwin":
-        words += [
-            ("your full name", output("id", "-F")),
-            (COMPUTER, output("scutil", "--get", "ComputerName")),
-            (COMPUTER, output("scutil", "--get", "LocalHostName")),
-        ]
-    found, left_out = {}, []
-    for name, word in words:
-        if len(word) < 4 or word.lower() in COMMON:
-            if word:
-                left_out.append(name)
-        else:
-            for spelling in spellings(word):
-                found.setdefault(spelling, name)
-    if str(Path.home()) != "/root":
-        for spelling in spellings(str(Path.home())):
-            found[spelling] = "your home folder"
-    return found, left_out
+            for spelling in spellings(line.strip()):
+                found.setdefault(spelling, f"line {number} of {WORDS.name}")
+    return found
 
 
 def archive_kind(data):
@@ -156,13 +121,11 @@ class Check:
     def add(self, what, where):
         self.found.setdefault(what, []).append(where)
 
-    def text(self, data, where, others=False):
-        """Everything that is private, whoever wrote the file. Only the name of the user is
-        left out in other projects: it is often a first name, which their lists of authors
-        have too."""
+    def text(self, data, where):
+        """Everything that is private, whoever wrote the file."""
         lower = data.lower()
         for word, name in self.words.items():
-            if word in lower and not (others and name == USER):
+            if word in lower:
                 self.add(name, where)
         # The first ones are only there because they are much faster.
         wide = b"c\0l\0a\0u\0d\0e" in lower and CHAT.search(unwide(data))
@@ -170,13 +133,13 @@ class Check:
             self.add("a link to a Claude chat", where)
 
     def name(self, name, where, others):
-        self.text(name.encode(errors="replace"), where, others)
+        self.text(name.encode(errors="replace"), where)
         if not others and STRAY.search(name):
             self.add("a file that doesn't belong in a release", where)
 
     def file(self, data, where, others, depth=0):
         self.files += 1
-        self.text(data, where, others)
+        self.text(data, where)
         if not others:
             wide = unwide(data)
             for home in {h for h in HOME.findall(data) + HOME.findall(wide) if h.rstrip(b".") not in NOBODY}:
@@ -249,7 +212,6 @@ class Check:
                 path, theirs = self.inside(where, member.name, others)
                 self.name(member.name, path, theirs)
                 notes = [member.linkname, member.uname, member.gname, *member.pax_headers, *member.pax_headers.values()]
-                # With these names, as an owner can only be whoever packed it.
                 self.text("\n".join(notes).encode(errors="replace"), path)
                 if not others and {member.uname, member.gname} - {"", "root", "wheel"}:
                     self.add("the owner of a file in an archive", path)
@@ -292,7 +254,7 @@ def main():
         sys.exit(__doc__)
     if not shutil.which("gitleaks"):
         sys.exit("This needs gitleaks: brew install gitleaks")
-    words, left_out = private_words()
+    words = private_words()
     with tempfile.TemporaryDirectory() as folder:
         check = Check(words, Path(folder))
         for file in files:
@@ -300,8 +262,8 @@ def main():
             check.file(file.read_bytes(), file.name, False)
         check.keys()
     print(f"Looked through {check.files} files.")
-    if left_out:
-        print(f"Too short or common to look for: {', '.join(dict.fromkeys(left_out))}.")
+    if not words:
+        print(f"Didn't look for a real name or email address: there is none in {WORDS}.")
     if check.closed:
         print(f"Couldn't open {check.closed} archives in the source code of other projects, so only looked at them from outside.")
     for what, places in check.found.items():
