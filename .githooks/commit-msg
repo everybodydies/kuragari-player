@@ -1,0 +1,6 @@
+#!/bin/sh
+# Keys and links to Claude chats in the text of a commit.
+set -e
+python3 scripts/private-links.py message "$1"
+command -v gitleaks >/dev/null || { echo "This needs gitleaks: brew install gitleaks" >&2; exit 1; }
+exec gitleaks stdin --no-banner --log-level warn --redact --verbose <"$1"

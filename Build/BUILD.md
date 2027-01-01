@@ -62,6 +62,8 @@ Kuragari needs only the iPhone, the simulator and, for the checks, the Mac, all 
 3. Once that is on `main`, tag it with the version and attach that very `Libmpv.xcframework.zip` to its GitHub release.
 4. Attach its source code to the same release as `Libmpv-sources.tar`, which the GPL asks for. Kuragari's `scripts/ios-mpv-sources.py` packs it for the version that Kuragari uses. Update [Licenses/Libmpv.txt](../Licenses/Libmpv.txt) when a library changes.
 
+Before attaching the two files, run `scripts/check-release.py Libmpv.xcframework.zip Libmpv-sources.tar`, and attach them only if it finds nothing. It looks inside them for keys and for private data of whoever built them.
+
 There is no `Build/Artifacts.lock.json`, so `just select -- --remote` and `just release` stop here instead of bringing back MPVUI's build. Use `git checkout Package.swift` after `just select`.
 
 ## Android libraries
