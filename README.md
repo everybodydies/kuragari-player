@@ -1,6 +1,14 @@
 # Kuragari player
 
-The video player of [Kuragari](https://github.com/everybodydies/kuragari)'s iPhone app. It is [MPVUI](https://github.com/LePips/MPVUI) 0.14.0 by Ethan Pippin with newer libraries, for the time until MPVUI has them itself. Everything below is about MPVUI. Its licences apply here unchanged: see [LICENSE](LICENSE) and [Build/RECIPE_LICENSE](Build/RECIPE_LICENSE).
+The video player of [Kuragari](https://github.com/everybodydies/kuragari)'s iPhone app. It is [MPVUI](https://github.com/LePips/MPVUI) 0.14.0 by Ethan Pippin with newer libraries, for the time until MPVUI has them itself.
+
+## Licences
+
+The Swift code is under the [MIT License](LICENSE) and the build scripts are under the [GNU LGPL 3](Build/RECIPE_LICENSE), both as in MPVUI.
+
+`Libmpv.xcframework.zip` in the releases contains mpv, FFmpeg and other libraries. As a whole it is under the [GNU GPL 3](Licenses/GPL-3.0.txt), and so is an app that contains it. [Licenses/Libmpv.txt](Licenses/Libmpv.txt) lists every library. Their source code, our patches and the build scripts are in `Libmpv-sources.tar` in the same release.
+
+Everything below is about MPVUI.
 
 # MPVUI
 
