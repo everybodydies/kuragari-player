@@ -1,0 +1,84 @@
+// Renovate opens a pull request when a library in Build/Inputs.lock.json that is in
+// Kuragari's iPhone app has a new version. It is only a notice, never to be merged as
+// it is: the version, the checksums and our patches have to fit together. To take one
+// over, start from main instead and let our own script do it, which checks all three:
+//
+//   python3 Build/update_dependencies.py --component sdk-mpvkit-libplacebo-build
+//   python3 Build/update_dependencies.py --component ffmpeg --ref n9.0.4
+//
+// Left out: mpv, which changes together with MPVUI because of the many patches for it,
+// and the Android libraries, which Kuragari doesn't use. Renovate doesn't look for
+// security holes, only for new versions.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  enabledManagers: ["custom.regex"],
+  dependencyDashboard: { enabled: false },
+  automerge: false,
+
+  // At most one look a week, on Sunday, and one open pull request for everything.
+  // A version has to be out for a week.
+  timezone: "Europe/Berlin",
+  schedule: ["* * * * 0"],
+  prConcurrentLimit: 1,
+  separateMajorMinor: false,
+  minimumReleaseAge: "7 days",
+  rebaseWhen: "conflicted",
+
+  semanticCommits: "enabled",
+  semanticCommitType: "build",
+  semanticCommitScope: null,
+
+  customManagers: [
+    {
+      // The ready-made libraries from mpvkit: the addresses, and the version after them.
+      customType: "regex",
+      managerFilePatterns: ["/^Build/Inputs\\.lock\\.json$/"],
+      matchStrings: [
+        "\"url\": \"https://github\\.com/(?<packageName>mpvkit/(?<depName>[a-z0-9]+)-build)/releases/download/(?<currentValue>[^/\"]+)/[^\"]+\"(?:,\\s*\"version\": \"[^\"]+\")?",
+      ],
+      datasourceTemplate: "github-tags",
+      // 2.1.0-fix and 4.15.13-2512 are finished versions too, 1.4.0-xcode26 isn't.
+      versioningTemplate: "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:-(?:fix|(?<build>\\d+)))?$",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^Build/Inputs\\.lock\\.json$/"],
+      matchStrings: [
+        "\"url\": \"https://[^\"]+/(?<depName>gnutls|libtasn1)-(?<currentValue>[\\d.]+\\d)\\.tar\\.[gx]z\",\\s*\"version\": \"[^\"]+\"",
+      ],
+      datasourceTemplate: "gitlab-tags",
+      packageNameTemplate: "gnutls/{{{depName}}}",
+      extractVersionTemplate: "^v?(?<version>\\d+(?:\\.\\d+)+)$",
+      versioningTemplate: "loose",
+    },
+    {
+      // The commit is from the release branch and newer than the version beside it, so
+      // Renovate leaves it alone and only says when the next version is there.
+      customType: "regex",
+      managerFilePatterns: ["/^Build/Inputs\\.lock\\.json$/"],
+      matchStrings: [
+        "\"url\": \"https://github\\.com/(?<packageName>FFmpeg/FFmpeg)\",\\s*\"version\": \"(?<currentValue>\\d+\\.\\d+(?:\\.\\d+)?)(?:-[0-9a-f]+)?\"",
+      ],
+      depNameTemplate: "ffmpeg",
+      datasourceTemplate: "github-tags",
+      extractVersionTemplate: "^n(?<version>\\d+\\.\\d+(?:\\.\\d+)?)$",
+      versioningTemplate: "loose",
+    },
+  ],
+
+  packageRules: [
+    {
+      matchManagers: ["custom.regex"],
+      groupName: "bundled libraries",
+    },
+    {
+      // Another release branch doesn't contain our commit: change to it by hand.
+      matchDepNames: ["ffmpeg"],
+      allowedVersions: "/^9\\.0\\./",
+    },
+    {
+      matchDepNames: ["gnutls"],
+      allowedVersions: "/^3\\.8\\./",
+    },
+  ],
+}
